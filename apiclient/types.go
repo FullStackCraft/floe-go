@@ -90,6 +90,113 @@ type AMTEventsRow struct {
 	Events    []map[string]any `json:"events"`
 }
 
+// --- AMT Event Categories & Codes ---
+
+// AMTEventCategory groups related AMT events.
+type AMTEventCategory string
+
+const (
+	AMTCategoryTPO       AMTEventCategory = "TPO"
+	AMTCategoryPrice     AMTEventCategory = "Price"
+	AMTCategoryVolume    AMTEventCategory = "Volume"
+	AMTCategorySession   AMTEventCategory = "Session"
+	AMTCategoryOvernight AMTEventCategory = "Overnight"
+)
+
+// AMTEventCode identifies a specific AMT event (66 codes across 5 categories).
+type AMTEventCode string
+
+// TPO Events
+const (
+	AMTTPONewPrint          AMTEventCode = "TPO_NEW_PRINT"
+	AMTTPOPeriodFirstPrint  AMTEventCode = "TPO_PERIOD_FIRST_PRINT"
+	AMTTPOFirst3Wide        AMTEventCode = "TPO_FIRST_3WIDE"
+	AMTTPOFirst4Wide        AMTEventCode = "TPO_FIRST_4WIDE"
+	AMTTPOFirst5Wide        AMTEventCode = "TPO_FIRST_5WIDE"
+	AMTTPOSinglePrintCreate AMTEventCode = "TPO_SINGLE_PRINT_CREATED"
+	AMTTPOSinglePrintFilled AMTEventCode = "TPO_SINGLE_PRINT_FILLED"
+	AMTTPOPoorHigh          AMTEventCode = "TPO_POOR_HIGH"
+	AMTTPOPoorLow           AMTEventCode = "TPO_POOR_LOW"
+	AMTTPOExcessHigh        AMTEventCode = "TPO_EXCESS_HIGH"
+	AMTTPOExcessLow         AMTEventCode = "TPO_EXCESS_LOW"
+)
+
+// Price Cross Events
+const (
+	AMTPriceNHOD             AMTEventCode = "PRICE_NHOD"
+	AMTPriceNLOD             AMTEventCode = "PRICE_NLOD"
+	AMTPriceCrossHBUp        AMTEventCode = "PRICE_CROSS_HB_UP"
+	AMTPriceCrossHBDown      AMTEventCode = "PRICE_CROSS_HB_DOWN"
+	AMTPriceCrossTPOCUp      AMTEventCode = "PRICE_CROSS_TPOC_UP"
+	AMTPriceCrossTPOCDown    AMTEventCode = "PRICE_CROSS_TPOC_DOWN"
+	AMTPriceCrossVPOCUp      AMTEventCode = "PRICE_CROSS_VPOC_UP"
+	AMTPriceCrossVPOCDown    AMTEventCode = "PRICE_CROSS_VPOC_DOWN"
+	AMTPriceCrossVAHUp       AMTEventCode = "PRICE_CROSS_VAH_UP"
+	AMTPriceCrossVAHDown     AMTEventCode = "PRICE_CROSS_VAH_DOWN"
+	AMTPriceCrossVALUp       AMTEventCode = "PRICE_CROSS_VAL_UP"
+	AMTPriceCrossVALDown     AMTEventCode = "PRICE_CROSS_VAL_DOWN"
+	AMTPriceCrossORHighUp    AMTEventCode = "PRICE_CROSS_OR_HIGH_UP"
+	AMTPriceCrossORHighDown  AMTEventCode = "PRICE_CROSS_OR_HIGH_DOWN"
+	AMTPriceCrossORLowUp     AMTEventCode = "PRICE_CROSS_OR_LOW_UP"
+	AMTPriceCrossORLowDown   AMTEventCode = "PRICE_CROSS_OR_LOW_DOWN"
+	AMTPriceCrossIBHighUp    AMTEventCode = "PRICE_CROSS_IB_HIGH_UP"
+	AMTPriceCrossIBHighDown  AMTEventCode = "PRICE_CROSS_IB_HIGH_DOWN"
+	AMTPriceCrossIBLowUp     AMTEventCode = "PRICE_CROSS_IB_LOW_UP"
+	AMTPriceCrossIBLowDown   AMTEventCode = "PRICE_CROSS_IB_LOW_DOWN"
+	AMTPriceCrossPHODUp      AMTEventCode = "PRICE_CROSS_PHOD_UP"
+	AMTPriceCrossPHODDown    AMTEventCode = "PRICE_CROSS_PHOD_DOWN"
+	AMTPriceCrossPLODUp      AMTEventCode = "PRICE_CROSS_PLOD_UP"
+	AMTPriceCrossPLODDown    AMTEventCode = "PRICE_CROSS_PLOD_DOWN"
+	AMTPriceCrossPrevCloseUp AMTEventCode = "PRICE_CROSS_PREV_CLOSE_UP"
+	AMTPriceCrossPrevCloseDn AMTEventCode = "PRICE_CROSS_PREV_CLOSE_DOWN"
+	AMTPriceCrossPrevOpenUp  AMTEventCode = "PRICE_CROSS_PREV_OPEN_UP"
+	AMTPriceCrossPrevOpenDn  AMTEventCode = "PRICE_CROSS_PREV_OPEN_DOWN"
+	AMTPriceCrossONHUp       AMTEventCode = "PRICE_CROSS_ONH_UP"
+	AMTPriceCrossONHDown     AMTEventCode = "PRICE_CROSS_ONH_DOWN"
+	AMTPriceCrossONLUp       AMTEventCode = "PRICE_CROSS_ONL_UP"
+	AMTPriceCrossONLDown     AMTEventCode = "PRICE_CROSS_ONL_DOWN"
+	AMTPriceCrossVWAPUp      AMTEventCode = "PRICE_CROSS_VWAP_UP"
+	AMTPriceCrossVWAPDown    AMTEventCode = "PRICE_CROSS_VWAP_DOWN"
+	AMTPriceCrossVWAPSD1Up   AMTEventCode = "PRICE_CROSS_VWAP_SD1_UP"
+	AMTPriceCrossVWAPSD1Dn   AMTEventCode = "PRICE_CROSS_VWAP_SD1_DOWN"
+	AMTPriceCrossVWAPSD2Up   AMTEventCode = "PRICE_CROSS_VWAP_SD2_UP"
+	AMTPriceCrossVWAPSD2Dn   AMTEventCode = "PRICE_CROSS_VWAP_SD2_DOWN"
+)
+
+// Volume Profile Events
+const (
+	AMTVolVPOCShiftUp     AMTEventCode = "VOL_VPOC_SHIFT_UP"
+	AMTVolVPOCShiftDown   AMTEventCode = "VOL_VPOC_SHIFT_DOWN"
+	AMTVolVAMigrationUp   AMTEventCode = "VOL_VA_MIGRATION_UP"
+	AMTVolVAMigrationDown AMTEventCode = "VOL_VA_MIGRATION_DOWN"
+	AMTVolVAExpanding     AMTEventCode = "VOL_VA_EXPANDING"
+	AMTVolVAContracting   AMTEventCode = "VOL_VA_CONTRACTING"
+)
+
+// Session Structure Events
+const (
+	AMTSessionPeriodTransition AMTEventCode = "SESSION_PERIOD_TRANSITION"
+	AMTSessionOREstablished    AMTEventCode = "SESSION_OR_ESTABLISHED"
+	AMTSessionIBEstablished    AMTEventCode = "SESSION_IB_ESTABLISHED"
+	AMTSessionIBExtensionUp    AMTEventCode = "SESSION_IB_EXTENSION_UP"
+	AMTSessionIBExtensionDown  AMTEventCode = "SESSION_IB_EXTENSION_DOWN"
+	AMTSessionORExtensionUp    AMTEventCode = "SESSION_OR_EXTENSION_UP"
+	AMTSessionORExtensionDown  AMTEventCode = "SESSION_OR_EXTENSION_DOWN"
+	AMTSessionGapFill          AMTEventCode = "SESSION_GAP_FILL"
+	AMTSessionGlobexGapFill    AMTEventCode = "SESSION_GLOBEX_GAP_FILL"
+	AMTSessionHalfbackReached  AMTEventCode = "SESSION_HALFBACK_REACHED"
+)
+
+// Overnight Events (futures only)
+const (
+	AMTONAsiaOpen  AMTEventCode = "ON_ASIA_OPEN"
+	AMTONAsiaClose AMTEventCode = "ON_ASIA_CLOSE"
+	AMTONEUOpen    AMTEventCode = "ON_EU_OPEN"
+	AMTONEUClose   AMTEventCode = "ON_EU_CLOSE"
+	AMTONNewHigh   AMTEventCode = "ON_NEW_HIGH"
+	AMTONNewLow    AMTEventCode = "ON_NEW_LOW"
+)
+
 // OptionsScreenerRequest filters options strategy data from Wheel Screener, LEAPS Screener, or Option Screener.
 type OptionsScreenerRequest struct {
 	Strategy    string            `json:"strategy"`

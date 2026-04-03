@@ -118,7 +118,15 @@ export default function Home() {
             href="https://fullstackcraft.github.io/floe/"
             className="hover:text-black transition-colors"
           >
-            Looking for the typescript version?
+            Looking for the TypeScript version?
+          </a>
+        </div>
+        <div className="text-xs mt-1">
+          <a
+            href="https://fullstackcraft.github.io/floe-py/"
+            className="hover:text-black transition-colors"
+          >
+            Looking for the Python version?
           </a>
         </div>
         <div className="text-xs mt-1">© {new Date().getFullYear()} Full Stack Craft LLC</div>

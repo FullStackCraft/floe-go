@@ -47,23 +47,47 @@ func main() {
   }
   fmt.Printf("dealer minute rows: %d\n", len(minuteRows))
 
+  // AMT Session Stats — supports futures (ES, NQ, YM, RTY, GC, SI, CL, NG, BTC, ZN
+  // and micros MES, MNQ, MYM, M2K, MGC, MCL, MBT, SIL) and stocks (SPY, QQQ, IWM,
+  // DIA, AAPL, MSFT, AMZN, GOOGL, META, NVDA, TSLA, AVGO, AMD, NFLX, JPM).
   sessionRows, err := client.GetAMTSessionStats(ctx, apiclient.AMTRequest{
     Symbol:    "NQ",
-    SessionID: "2026-03-10",
+    SessionID: "2025-03-10",
   })
   if err != nil {
     panic(err)
   }
   fmt.Printf("amt session rows: %d\n", len(sessionRows))
 
+  // Stock example
+  spyRows, err := client.GetAMTSessionStats(ctx, apiclient.AMTRequest{
+    Symbol:    "SPY",
+    SessionID: "2025-03-10",
+  })
+  if err != nil {
+    panic(err)
+  }
+  fmt.Printf("spy session rows: %d\n", len(spyRows))
+
+  // AMT Events — 66 typed events across 5 categories (TPO, Price, Volume, Session, Overnight)
   eventRows, err := client.GetAMTEvents(ctx, apiclient.AMTRequest{
     Symbol:    "NQ",
-    SessionID: "2026-03-10",
+    SessionID: "2025-03-10",
   })
   if err != nil {
     panic(err)
   }
   fmt.Printf("amt event rows: %d\n", len(eventRows))
+
+  // Filter events by category using typed constants
+  if len(eventRows) > 0 {
+    for _, ev := range eventRows[0].Events {
+      cat, _ := ev["event_category"].(string)
+      if cat == string(apiclient.AMTCategoryTPO) {
+        fmt.Printf("TPO event: %v\n", ev["event_code"])
+      }
+    }
+  }
 
   // Wheel Screener
   wheelData, err := client.GetWheelScreenerData(ctx, apiclient.OptionsScreenerRequest{
