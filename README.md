@@ -14,7 +14,8 @@ This is the Go port of `floe`, designed for backend services, analytics pipeline
 
 ## Features
 
-- **Black-Scholes Pricing** - Pricing + first/second/third-order Greeks
+- **Black-Scholes Pricing** - Full-precision pricing + first/second/third-order Greeks
+- **Profit and Loss** - Price stock and multi-leg option strategies across spot, time, and volatility. Calculate exact expiration bounds, break-evens, packed screener batches, and 2D scenario surfaces. [Examples and strategy diagrams](https://fullstackcraft.github.io/floe-go/examples/profit-and-loss) · [API reference](https://fullstackcraft.github.io/floe-go/documentation/api-reference#profit-and-loss-pnl)
 - **Implied Volatility & Surfaces** - IV inversion and smile smoothing
 - **Dealer Exposure Metrics** - Canonical, state-weighted, and flow-delta variants
 - **Hedge Flow Analysis** - Regime params, impulse curve, charm integral, pressure cloud
@@ -125,6 +126,7 @@ func main() {
 ## Package Layout
 
 - `blackscholes` - pricing, Greeks, implied volatility
+- `pnl` - stock and multi-leg option P&L scenarios, break-evens, batches, and surfaces
 - `volatility` - IV surfaces and smoothing
 - `exposure` - GEX/VEX/CEX variants
 - `hedgeflow` - impulse/charm/regime/pressure cloud

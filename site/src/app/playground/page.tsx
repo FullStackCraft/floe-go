@@ -235,6 +235,168 @@ func main() {
   fmt.Printf("Vol response signal: %s (z=%.2f)\\n", z.Signal, z.ZScore)
 }`,
   },
+  "pnl-basic": {
+    title: "Basic P&L",
+    description: "Value a long call today (with Greeks) and at expiration (with exact break-even and bounds).",
+    code: `package main
+
+import (
+  "fmt"
+  "time"
+
+  floe "github.com/FullStackCraft/floe-go"
+  "github.com/FullStackCraft/floe-go/pnl"
+)
+
+func main() {
+  now := time.Now().UnixMilli()
+  expiry := now + 7*86_400_000
+
+  market := pnl.PnLMarketContext{
+    Spot:          354,
+    AsOfTimestamp: now,
+    RiskFreeRate:  0.04,
+    DividendYield: 0.004,
+  }
+  longCall := pnl.PnLPosition{
+    ID:     "LC",
+    Symbol: "AAPL",
+    Legs: []pnl.PnLLeg{
+      {
+        Type:                pnl.LegTypeOption,
+        OptionType:          floe.Call,
+        Strike:              355,
+        ExpirationTimestamp: expiry,
+        Quantity:            1,
+        ImpliedVolatility:   pnl.Float64(0.25),
+        EntryPrice:          4.53,
+      },
+    },
+  }
+
+  prepared, err := pnl.PreparePnLPosition(longCall, market)
+  if err != nil {
+    panic(err)
+  }
+
+  today, _ := prepared.CalculatePoint(&pnl.PnLPointOptions{
+    PnLScenario:      pnl.PnLScenario{Spot: pnl.Float64(365)},
+    PnLOutputOptions: pnl.PnLOutputOptions{IncludeGreeks: true},
+  })
+  curve, _ := prepared.CalculateCurve(&pnl.PnLCurveOptions{
+    PnLScenario: pnl.PnLScenario{EvaluationTimestamp: pnl.Int64(expiry)},
+  })
+
+  fmt.Printf("Today at $365: P&L $%.2f | Delta %.2f\\n", today.PnL, today.Greeks.Delta)
+  fmt.Printf("Break-evens: %v | Max loss: $%.2f\\n", curve.BreakEvens.Prices, curve.ExpirationStatistics.MaxLoss.Amount)
+}`,
+  },
+  "pnl-multi": {
+    title: "Multi-Leg P&L",
+    description: "Analyze an AAPL iron condor's exact bounds and a calendar spread at its front expiration.",
+    code: `package main
+
+import (
+  "fmt"
+  "time"
+
+  floe "github.com/FullStackCraft/floe-go"
+  "github.com/FullStackCraft/floe-go/pnl"
+)
+
+func main() {
+  const dayMs int64 = 86_400_000
+  now := time.Now().UnixMilli()
+  exp7 := now + 7*dayMs
+  exp30 := now + 30*dayMs
+
+  market := pnl.PnLMarketContext{Spot: 354, AsOfTimestamp: now, RiskFreeRate: 0.04, DividendYield: 0.004}
+
+  condor := pnl.PnLPosition{
+    ID:     "IC",
+    Symbol: "AAPL",
+    Legs: []pnl.PnLLeg{
+      {Type: pnl.LegTypeOption, OptionType: floe.Put, Strike: 335, ExpirationTimestamp: exp7, Quantity: 1, EntryPrice: 0.90, ImpliedVolatility: pnl.Float64(0.272)},
+      {Type: pnl.LegTypeOption, OptionType: floe.Put, Strike: 345, ExpirationTimestamp: exp7, Quantity: -1, EntryPrice: 2.13, ImpliedVolatility: pnl.Float64(0.260)},
+      {Type: pnl.LegTypeOption, OptionType: floe.Call, Strike: 365, ExpirationTimestamp: exp7, Quantity: -1, EntryPrice: 1.54, ImpliedVolatility: pnl.Float64(0.243)},
+      {Type: pnl.LegTypeOption, OptionType: floe.Call, Strike: 375, ExpirationTimestamp: exp7, Quantity: 1, EntryPrice: 0.44, ImpliedVolatility: pnl.Float64(0.238)},
+    },
+  }
+  icCurve, _ := pnl.CalculatePnLCurve(condor, market, &pnl.PnLCurveOptions{
+    PnLScenario: pnl.PnLScenario{EvaluationTimestamp: pnl.Int64(exp7)},
+  })
+  fmt.Printf("Condor break-evens: %.2f | Max profit: $%.2f | Max loss: $%.2f\\n",
+    icCurve.BreakEvens.Prices,
+    icCurve.ExpirationStatistics.MaxProfit.Amount,
+    icCurve.ExpirationStatistics.MaxLoss.Amount)
+
+  calendar := pnl.PnLPosition{
+    ID:     "LCCS",
+    Symbol: "AAPL",
+    Legs: []pnl.PnLLeg{
+      {Type: pnl.LegTypeOption, OptionType: floe.Call, Strike: 355, ExpirationTimestamp: exp7, Quantity: -1, EntryPrice: 4.53, ImpliedVolatility: pnl.Float64(0.25)},
+      {Type: pnl.LegTypeOption, OptionType: floe.Call, Strike: 355, ExpirationTimestamp: exp30, Quantity: 1, EntryPrice: 10.95, ImpliedVolatility: pnl.Float64(0.27)},
+    },
+  }
+  calCurve, _ := pnl.CalculatePnLCurve(calendar, market, &pnl.PnLCurveOptions{
+    PnLScenario: pnl.PnLScenario{EvaluationTimestamp: pnl.Int64(exp7)},
+  })
+  fmt.Printf("Calendar front break-evens: %.2f (method=%s)\\n", calCurve.BreakEvens.Prices, calCurve.BreakEvens.Method)
+}`,
+  },
+  "pnl-batch": {
+    title: "Batch P&L",
+    description: "Evaluate 100 option screener curves into a single packed []float64 slice.",
+    code: `package main
+
+import (
+  "fmt"
+  "time"
+
+  floe "github.com/FullStackCraft/floe-go"
+  "github.com/FullStackCraft/floe-go/pnl"
+)
+
+func main() {
+  now := time.Now().UnixMilli()
+  expiry := now + 7*86_400_000
+  market := pnl.PnLMarketContext{Spot: 354, AsOfTimestamp: now, RiskFreeRate: 0.04}
+
+  items := make([]pnl.PnLBatchItem, 100)
+  for i := 0; i < 100; i++ {
+    strike := 330.0 + float64(i%10)*5.0
+    pos := pnl.PnLPosition{
+      ID: fmt.Sprintf("CALL-%d", i),
+      Legs: []pnl.PnLLeg{
+        {
+          Type:                pnl.LegTypeOption,
+          OptionType:          floe.Call,
+          Strike:              strike,
+          ExpirationTimestamp: expiry,
+          Quantity:            1,
+          EntryPrice:          4.50,
+          ImpliedVolatility:   pnl.Float64(0.25),
+        },
+      },
+    }
+    prep, _ := pnl.PreparePnLPosition(pos, market)
+    items[i] = pnl.PnLBatchItem{Prepared: prep}
+  }
+
+  start := time.Now()
+  batch, err := pnl.CalculatePnLCurves(items, &pnl.PnLBatchOptions{
+    PnLCurveOptions: pnl.PnLCurveOptions{
+      PriceRange:       &pnl.PnLPriceRange{Min: 300, Max: 410, Points: 50},
+      PnLOutputOptions: pnl.PnLOutputOptions{IncludeBreakEvens: pnl.Bool(false), IncludeStatistics: pnl.Bool(false)},
+    },
+  })
+  if err != nil {
+    panic(err)
+  }
+  fmt.Printf("%d curves (%d values, %d shared grid) in %s\\n",
+    len(batch.Rows), len(batch.PnL), len(batch.Grids), time.Since(start))
+}`,
+  },
 } as const;
 
 type ExampleKey = keyof typeof EXAMPLES;

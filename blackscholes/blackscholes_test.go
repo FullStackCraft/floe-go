@@ -49,8 +49,9 @@ func TestBlackScholesZeroTime(t *testing.T) {
 		OptionType:   floe.Call,
 	})
 
-	if price != 0 {
-		t.Errorf("zero time should return 0, got %v", price)
+	// At expiration the premium equals intrinsic value.
+	if price != 10 {
+		t.Errorf("zero time should return intrinsic 10, got %v", price)
 	}
 }
 

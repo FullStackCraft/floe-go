@@ -21,7 +21,7 @@ export default function Home() {
             floe
           </h1>
           <p className="text-lg md:text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            Zero-dependency Go packages for options flow: Black-Scholes pricing, Greeks, IV surfaces, dealer exposures, implied PDFs, hedge-flow analysis, and IV vs RV monitoring. Built for production backends, data services, and quant infrastructure.
+            Zero-dependency Go packages for options flow: Black-Scholes pricing, Greeks, IV surfaces, dealer exposures, implied PDFs, hedge-flow analysis, IV vs RV monitoring, and multi-leg P&amp;L scenarios. Built for production backends, data services, and quant infrastructure.
           </p>
           <div className="mt-6">
             <a
@@ -56,7 +56,7 @@ export default function Home() {
               Examples
             </h2>
             <p className="text-gray-600">
-              Practical Go examples for pricing, Greeks, IV analytics, dealer exposure mapping, and implied distributions.
+              Practical Go examples for pricing, Greeks, IV analytics, dealer exposure mapping, implied distributions, and options strategy P&amp;L.
             </p>
           </Link>
 

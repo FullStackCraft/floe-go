@@ -211,13 +211,13 @@ func TestGetDealerMinuteSurfaces_RequestConstructionAndDecode(t *testing.T) {
 					"session_minute": 61,
 					"spot": 512.25,
 					"vix": 19.3,
-					"surfaces": {
-						"gamma": [{"strike": 510, "value": 1200000}],
-						"vanna": [{"strike": 510, "value": -80000}],
-						"charm": [{"strike": 510, "value": 35000}],
-						"iv": [{"strike": 510, "value": 0.24}]
+					"surfaces_jsonb": {
+						"gamma": [{"strike": 510, "call": 1200000, "put": -900000, "net": 300000}],
+						"vanna": [{"strike": 510, "call": -80000, "put": 20000, "net": -60000}],
+						"charm": [{"strike": 510, "call": 35000, "put": -5000, "net": 30000}],
+						"iv": [{"strike": 510, "call": 0.24, "put": 0.26, "net": 0.25}]
 					},
-					"metadata": {
+					"metadata_jsonb": {
 						"source": "calc-engine",
 						"version": "v1"
 					}
@@ -245,6 +245,9 @@ func TestGetDealerMinuteSurfaces_RequestConstructionAndDecode(t *testing.T) {
 	}
 	if rows[0].SessionMinute != 61 {
 		t.Fatalf("unexpected session minute: %d", rows[0].SessionMinute)
+	}
+	if got := rows[0].Surfaces.Gamma[0].Net; got != 300000 {
+		t.Fatalf("expected decoded gamma net=300000, got %v", got)
 	}
 	if got := rows[0].Metadata["source"]; got != "calc-engine" {
 		t.Fatalf("unexpected metadata source: %#v", got)
@@ -872,4 +875,3 @@ func TestNewApiClientScreenerDefaults(t *testing.T) {
 		t.Fatalf("unexpected option screener base URL: %s", client.optionScreenerBaseURL)
 	}
 }
-

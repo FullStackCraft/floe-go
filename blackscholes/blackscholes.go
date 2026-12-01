@@ -21,9 +21,15 @@ func zeroGreeks() floe.Greeks {
 	return floe.Greeks{}
 }
 
-// BlackScholes calculates the option price using the Black-Scholes model.
+// BlackScholes calculates the European Black-Scholes-Merton premium per unit of
+// the underlying at full double precision without Greeks or rounding.
+// Panics if any parameter is invalid or non-finite; use BlackScholesPrice for an error return.
 func BlackScholes(params floe.BlackScholesParams) float64 {
-	return CalculateGreeks(params).Price
+	price, err := BlackScholesPrice(params)
+	if err != nil {
+		panic(err)
+	}
+	return price
 }
 
 // CalculateGreeks computes the complete set of option Greeks using the
@@ -154,6 +160,17 @@ func CalculateImpliedVolatility(
 	price, spot, strike, riskFreeRate, dividendYield, timeToExpiry float64,
 	optionType floe.OptionType,
 ) float64 {
+	// Non-finite or invalid inputs keep this function's non-panicking contract
+	// so GetIVSurfaces can skip unusable quotes.
+	if !isFinite(price) ||
+		!isFinite(spot) ||
+		!isFinite(strike) ||
+		!isFinite(riskFreeRate) ||
+		!isFinite(dividendYield) ||
+		!isFinite(timeToExpiry) ||
+		(optionType != floe.Call && optionType != floe.Put) {
+		return 0
+	}
 	if price <= 0 || spot <= 0 || strike <= 0 || timeToExpiry <= 0 {
 		return 0
 	}

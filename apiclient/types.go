@@ -2,6 +2,7 @@
 package apiclient
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -49,9 +50,13 @@ type HindsightEvent struct {
 // SurfacePoint is one point in a minute-level surface.
 type SurfacePoint struct {
 	Strike float64 `json:"strike,omitempty"`
-	Value  float64 `json:"value,omitempty"`
-	X      float64 `json:"x,omitempty"`
-	Y      float64 `json:"y,omitempty"`
+	Call   float64 `json:"call,omitempty"`
+	Put    float64 `json:"put,omitempty"`
+	Net    float64 `json:"net,omitempty"`
+	// Value, X, and Y are retained for legacy surface payloads.
+	Value float64 `json:"value,omitempty"`
+	X     float64 `json:"x,omitempty"`
+	Y     float64 `json:"y,omitempty"`
 }
 
 // MinuteSurface stores all required minute-level surfaces.
@@ -74,6 +79,29 @@ type DealerMinuteSurface struct {
 	VIX           float64        `json:"vix"`
 	Surfaces      MinuteSurface  `json:"surfaces"`
 	Metadata      map[string]any `json:"metadata"`
+}
+
+// UnmarshalJSON accepts both the normalized SDK field name (surfaces) and the
+// VannaCharm REST wire field (surfaces_jsonb) while keeping Surfaces stable for
+// existing SDK consumers.
+func (d *DealerMinuteSurface) UnmarshalJSON(data []byte) error {
+	type alias DealerMinuteSurface
+	wire := struct {
+		alias
+		SurfacesJSONB *MinuteSurface `json:"surfaces_jsonb"`
+		MetadataJSONB map[string]any `json:"metadata_jsonb"`
+	}{}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	*d = DealerMinuteSurface(wire.alias)
+	if wire.SurfacesJSONB != nil {
+		d.Surfaces = *wire.SurfacesJSONB
+	}
+	if wire.MetadataJSONB != nil {
+		d.Metadata = wire.MetadataJSONB
+	}
+	return nil
 }
 
 // AMTSessionStatsRow is one AMT session stats row.

@@ -56,6 +56,7 @@ func main() {
 5. `impliedpdf` for risk-neutral distribution estimation.
 6. `iv` and `rv` for model-free IV vs realized volatility workflows.
 7. `volresponse` for IV response z-score classification.
+8. `pnl` for stock and multi-leg option profit and loss curves, exact expiration bounds, break-evens, packed batches, and 2D surfaces.
 
 ## Notes
 
@@ -68,3 +69,52 @@ func main() {
 - Read the [API Reference](/documentation/api-reference)
 - Explore [Recipes](/documentation/recipes)
 - Run end-to-end patterns in [Examples](/examples)
+
+## Calculate an Expiration Payoff
+
+Supply entry premiums per unit, contract counts, and one reference timestamp. This illustrative AAPL trade uses a \$3 entry premium and the default 100-share multiplier:
+
+```go
+package main
+
+import (
+  "fmt"
+  "time"
+
+  floe "github.com/FullStackCraft/floe-go"
+  "github.com/FullStackCraft/floe-go/pnl"
+)
+
+func main() {
+  now := time.Now().UnixMilli()
+  expiration := now + 7*86_400_000
+
+  curve, err := pnl.CalculatePnLCurve(
+    pnl.PnLPosition{
+      Symbol: "AAPL",
+      Legs: []pnl.PnLLeg{
+        {
+          Type:                pnl.LegTypeOption,
+          OptionType:          floe.Call,
+          Strike:              355,
+          ExpirationTimestamp: expiration,
+          Quantity:            1,
+          EntryPrice:          3,
+        },
+      },
+    },
+    pnl.PnLMarketContext{Spot: 354, AsOfTimestamp: now, RiskFreeRate: 0.04},
+    &pnl.PnLCurveOptions{
+      PnLScenario: pnl.PnLScenario{EvaluationTimestamp: pnl.Int64(expiration)},
+    },
+  )
+  if err != nil {
+    panic(err)
+  }
+
+  fmt.Println(curve.BreakEvens.Prices)          // [358]
+  fmt.Println(curve.ExpirationStatistics.MaxLoss) // {finite 300}
+}
+```
+
+Explore all 18 AAPL strategies, volatility models, and static diagrams in [Profit & Loss Analysis](/examples/profit-and-loss).
