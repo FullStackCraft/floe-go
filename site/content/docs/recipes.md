@@ -202,3 +202,63 @@ func evaluateStressGrid(prepared []*pnl.PreparedPnLPosition, shifts []float64) {
   wg.Wait()
 }
 ```
+
+## Recalculate Trade Metrics and Margin for a Scenario
+
+Combine `metrics.CalculatePositionMetrics`, `metrics.CalculateMarginRequirement`, and the return primitives to screen a stressed scenario and compute annualized return on margin (ROM):
+
+```go
+package main
+
+import (
+  "fmt"
+  "time"
+
+  floe "github.com/FullStackCraft/floe-go"
+  "github.com/FullStackCraft/floe-go/metrics"
+  "github.com/FullStackCraft/floe-go/pnl"
+)
+
+func main() {
+  now := time.Date(2026, 11, 30, 21, 0, 0, 0, time.UTC).UnixMilli()
+  exp := now + 7*86_400_000
+
+  market := pnl.PnLMarketContext{
+    Spot:          354,
+    AsOfTimestamp: now,
+    RiskFreeRate:  0.04,
+    DividendYield: 0.004,
+  }
+  ironCondor := pnl.PnLPosition{
+    ID:     "IC",
+    Symbol: "AAPL",
+    Legs: []pnl.PnLLeg{
+      {Type: pnl.LegTypeOption, OptionType: floe.Put, Strike: 335, ExpirationTimestamp: exp, Quantity: 1, EntryPrice: 0.90, ImpliedVolatility: pnl.Float64(0.272)},
+      {Type: pnl.LegTypeOption, OptionType: floe.Put, Strike: 345, ExpirationTimestamp: exp, Quantity: -1, EntryPrice: 2.13, ImpliedVolatility: pnl.Float64(0.260)},
+      {Type: pnl.LegTypeOption, OptionType: floe.Call, Strike: 365, ExpirationTimestamp: exp, Quantity: -1, EntryPrice: 1.54, ImpliedVolatility: pnl.Float64(0.243)},
+      {Type: pnl.LegTypeOption, OptionType: floe.Call, Strike: 375, ExpirationTimestamp: exp, Quantity: 1, EntryPrice: 0.44, ImpliedVolatility: pnl.Float64(0.238)},
+    },
+  }
+
+  m, err := metrics.CalculatePositionMetrics(ironCondor, market, &metrics.PositionMetricsOptions{
+    PnLScenario: pnl.PnLScenario{Spot: pnl.Float64(348), VolatilityShift: 0.03},
+    Drift:       pnl.Float64(0.12),
+  })
+  if err != nil {
+    panic(err)
+  }
+
+  req, err := metrics.CalculateMarginRequirement(ironCondor, market, &metrics.MarginOptions{
+    Account: metrics.AccountMargin,
+  })
+  if err != nil {
+    panic(err)
+  }
+
+  if req.Permitted && req.NetRequirement != nil && *req.NetRequirement > 0 && m.MaxProfit.Kind == pnl.BoundFinite && m.DaysToExpiration != nil {
+    rom, _ := metrics.AnnualizedReturn(m.MaxProfit.Amount/(*req.NetRequirement), *m.DaysToExpiration, nil)
+    fmt.Printf("POP: %.1f%% | EV: $%.2f | Net Margin: $%.2f | Max ROM (simple): %.1f%%\n",
+      *m.ProbabilityOfProfit*100, *m.ExpectedValue, *req.NetRequirement, rom*100)
+  }
+}
+```

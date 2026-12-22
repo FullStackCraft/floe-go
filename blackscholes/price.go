@@ -21,6 +21,12 @@ func IntrinsicValue(spot, strike float64, optionType floe.OptionType) float64 {
 	return math.Max(0, strike-spot)
 }
 
+// NormalCDF computes the standard normal cumulative distribution function using
+// West's rational normal-tail approximation at full double precision.
+func NormalCDF(x float64) float64 {
+	return normalCDF(x)
+}
+
 // West's rational normal-tail approximation preserves small OTM premiums and
 // avoids subtracting two nearly equal probabilities in the negative tail.
 func normalCDF(x float64) float64 {

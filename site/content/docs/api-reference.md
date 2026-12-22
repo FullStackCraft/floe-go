@@ -391,3 +391,56 @@ Run `go test -bench=. -benchmem ./pnl` for native Go CPU and allocation measurem
 | 100 four-leg curves × 500 points, coupled IV | 13.1 ms | 2,914 |
 | 1 spot/time surface, 200 × 100 | 0.92 ms | 910 |
 | 100,000 prices: `BlackScholes` / `CalculateGreeks` | 6.3 ms / 16.5 ms | 0 / 0 |
+
+## Trade Metrics and Margin (`metrics`)
+
+`github.com/FullStackCraft/floe-go/metrics` adds textbook return and sizing primitives, lognormal finishing probabilities, position-level POP/EV/Kelly analytics, and strategy-based initial margin under Cboe Rule 10.3 and Regulation T. All functions are zero-dependency and return `(result, error)` on invalid inputs.
+
+| Entry point | Result |
+|---|---|
+| `metrics.RewardToRiskRatio(profit, loss)` | Potential profit per unit of potential loss (`profit / loss`) |
+| `metrics.KellyFraction(probability, payoffRatio)` | Kelly criterion `p - (1 - p) / b` (`+Inf` payoff ratio returns `p`) |
+| `metrics.AnnualizedReturn(periodReturn, days, options)` | Simple (default) or compound annualization over `days` |
+| `metrics.ProbabilityOfFinishingAbove(price, params)` | Lognormal `P(S_T > price)`, equal to `N(d2)` under risk-neutral drift |
+| `metrics.ProbabilityOfFinishingBelow(price, params)` | Lognormal `P(S_T < price)`, equal to `N(-d2)` under risk-neutral drift |
+| `metrics.ProbabilityOfFinishingBetween(lower, upper, params)` | Lognormal `P(lower < S_T < upper)` (`upper` may be `+Inf`) |
+| `metrics.CalculatePositionMetrics(position, market, options)` | POP, EV, conditional win/loss, Kelly, reward-to-risk, break-evens, profit regions, bounds, and Greeks |
+| `metrics.CalculateMarginRequirement(position, market, options)` | Strategy-based initial requirement, short proceeds, applied proceeds, net cash/margin call, and rule components |
+
+### Position Metrics
+
+`metrics.CalculatePositionMetrics` evaluates a position at its earliest expiration (or returns `nil` horizon fields and `method: "analytic"` for stock-only positions). Same-expiration positions integrate analytically across piecewise-linear `pnl.ExpirationPayoffSummary` pieces; multi-expiration positions value later legs with an American intrinsic floor and integrate `E[P&L+]` / `E[P&L-]` via composite Simpson's rule over standard normal `z ∈ [-8, 8]`.
+
+```go
+m, err := metrics.CalculatePositionMetrics(position, market, &metrics.PositionMetricsOptions{
+  PnLScenario: pnl.PnLScenario{
+    Spot:            pnl.Float64(348),
+    VolatilityShift: 0.03,
+  },
+  Drift: pnl.Float64(0.12), // defaults to riskFreeRate - dividendYield
+})
+```
+
+### Strategy-Based Initial Margin (`Cboe Rule 10.3 / Reg T`)
+
+`metrics.CalculateMarginRequirement` compares spread-paired treatment against leg-by-leg treatment and picks whichever yields the lower initial requirement:
+
+| Rule (`MarginRule`) | Formula |
+|---|---|
+| `longOption` | 100% of premium paid (`expiration <= 9 months`) |
+| `longOptionMarginable` | 75% of premium paid (`expiration > 9 UTC calendar months`, margin accounts only) |
+| `longStock` / `shortStock` | 50% of market value in margin accounts (100% long / not permitted short in cash accounts) |
+| `coveredCall` / `coveredPut` | Covered stock leg only (short call covered by long stock; short put covered by short stock) |
+| `uncoveredCall` / `uncoveredPut` | `max(20% * S - OTM, 10% * S or K) + premium` (15% base for broad-based index; scaled by `LeverageFactor`) |
+| `uncoveredStraddle` | Greater uncovered side plus the other side's premium |
+| `cashSecuredPut` | `strike * units` in cash accounts; short proceeds are withheld from `ProceedsApplied` |
+| `spread` | `min(uncoveredShorts, maximumPotentialLoss)` in margin accounts; permitted in cash accounts only for single-expiry European options |
+
+```go
+margin, err := metrics.CalculateMarginRequirement(position, market, &metrics.MarginOptions{
+  Account:         metrics.AccountMargin, // or metrics.AccountCash
+  BroadBasedIndex: false,
+  LeverageFactor:  pnl.Float64(1.0),
+  ExerciseStyle:   metrics.ExerciseAmerican, // or metrics.ExerciseEuropean
+})
+```

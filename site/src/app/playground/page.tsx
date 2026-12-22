@@ -397,6 +397,122 @@ func main() {
     len(batch.Rows), len(batch.PnL), len(batch.Grids), time.Since(start))
 }`,
   },
+  "trade-metrics": {
+    title: "Trade Metrics",
+    description: "Compute lognormal finishing probabilities, POP, EV, reward-to-risk, Kelly fraction, and annualized returns.",
+    code: `package main
+
+import (
+  "fmt"
+  "time"
+
+  floe "github.com/FullStackCraft/floe-go"
+  "github.com/FullStackCraft/floe-go/metrics"
+  "github.com/FullStackCraft/floe-go/pnl"
+)
+
+func main() {
+  now := time.Date(2026, 11, 30, 21, 0, 0, 0, time.UTC).UnixMilli()
+  exp := now + 7*86_400_000
+
+  dist := metrics.LognormalPriceParams{
+    Spot:          354,
+    Volatility:    0.25,
+    TimeToExpiry:  7.0 / 365.0,
+    RiskFreeRate:  0.04,
+    DividendYield: 0.004,
+  }
+  pBelow, _ := metrics.ProbabilityOfFinishingBelow(343, dist)
+  pBetween, _ := metrics.ProbabilityOfFinishingBetween(343, 365, dist)
+  pAbove, _ := metrics.ProbabilityOfFinishingAbove(365, dist)
+  fmt.Printf("7d bands: <$343 %.1f%% | $343-$365 %.1f%% | >$365 %.1f%%\\n",
+    pBelow*100, pBetween*100, pAbove*100)
+
+  market := pnl.PnLMarketContext{Spot: 354, AsOfTimestamp: now, RiskFreeRate: 0.04, DividendYield: 0.004}
+  ironCondor := pnl.PnLPosition{
+    ID:     "IC",
+    Symbol: "AAPL",
+    Legs: []pnl.PnLLeg{
+      {Type: pnl.LegTypeOption, OptionType: floe.Put, Strike: 335, ExpirationTimestamp: exp, Quantity: 1, EntryPrice: 0.90, ImpliedVolatility: pnl.Float64(0.272)},
+      {Type: pnl.LegTypeOption, OptionType: floe.Put, Strike: 345, ExpirationTimestamp: exp, Quantity: -1, EntryPrice: 2.13, ImpliedVolatility: pnl.Float64(0.260)},
+      {Type: pnl.LegTypeOption, OptionType: floe.Call, Strike: 365, ExpirationTimestamp: exp, Quantity: -1, EntryPrice: 1.54, ImpliedVolatility: pnl.Float64(0.243)},
+      {Type: pnl.LegTypeOption, OptionType: floe.Call, Strike: 375, ExpirationTimestamp: exp, Quantity: 1, EntryPrice: 0.44, ImpliedVolatility: pnl.Float64(0.238)},
+    },
+  }
+
+  m, err := metrics.CalculatePositionMetrics(ironCondor, market, nil)
+  if err != nil {
+    panic(err)
+  }
+  rr, _ := metrics.RewardToRiskRatio(m.MaxProfit.Amount, m.MaxLoss.Amount)
+  kelly, _ := metrics.KellyFraction(*m.ProbabilityOfProfit, *m.AverageProfit/(*m.AverageLoss))
+  simpleAnn, _ := metrics.AnnualizedReturn(m.MaxProfit.Amount/m.MaxLoss.Amount, *m.DaysToExpiration, nil)
+  compoundAnn, _ := metrics.AnnualizedReturn(m.MaxProfit.Amount/m.MaxLoss.Amount, *m.DaysToExpiration, &metrics.AnnualizedReturnOptions{
+    Compounding: metrics.CompoundingCompound,
+  })
+
+  fmt.Printf("IC POP: %.1f%% | EV: $%.2f | R:R: %.2fx | Kelly: %.2f%%\\n",
+    *m.ProbabilityOfProfit*100, *m.ExpectedValue, rr, kelly*100)
+  fmt.Printf("Max ROM simple: %.1f%% | compound: %.0f%%\\n", simpleAnn*100, compoundAnn*100)
+}`,
+  },
+  "margin-requirements": {
+    title: "Margin Requirements",
+    description: "Calculate Cboe Rule 10.3 / Regulation T initial margin across margin and cash accounts.",
+    code: `package main
+
+import (
+  "fmt"
+  "time"
+
+  floe "github.com/FullStackCraft/floe-go"
+  "github.com/FullStackCraft/floe-go/metrics"
+  "github.com/FullStackCraft/floe-go/pnl"
+)
+
+func main() {
+  now := time.Date(2026, 11, 30, 21, 0, 0, 0, time.UTC).UnixMilli()
+  exp := now + 7*86_400_000
+  market := pnl.PnLMarketContext{Spot: 354, AsOfTimestamp: now, RiskFreeRate: 0.04, DividendYield: 0.004}
+
+  csp := pnl.PnLPosition{
+    ID:     "CSP",
+    Symbol: "AAPL",
+    Legs: []pnl.PnLLeg{
+      {Type: pnl.LegTypeOption, OptionType: floe.Put, Strike: 350, ExpirationTimestamp: exp, Quantity: -1, EntryPrice: 3.122},
+    },
+  }
+
+  for _, acct := range []metrics.MarginAccount{metrics.AccountMargin, metrics.AccountCash} {
+    req, err := metrics.CalculateMarginRequirement(csp, market, &metrics.MarginOptions{Account: acct})
+    if err != nil {
+      panic(err)
+    }
+    if req.Permitted {
+      fmt.Printf("CSP (%s): initial=$%.2f shortProceeds=$%.2f applied=$%.2f net=$%.2f\\n",
+        acct, *req.InitialRequirement, req.ShortProceeds, req.ProceedsApplied, *req.NetRequirement)
+    } else {
+      fmt.Printf("CSP (%s): not permitted (%s)\\n", acct, req.Reason)
+    }
+  }
+
+  eurSpread := pnl.PnLPosition{
+    ID:     "EUR_PCS",
+    Symbol: "SPX",
+    Legs: []pnl.PnLLeg{
+      {Type: pnl.LegTypeOption, OptionType: floe.Put, Strike: 350, ExpirationTimestamp: exp, Quantity: -1, EntryPrice: 4.50},
+      {Type: pnl.LegTypeOption, OptionType: floe.Put, Strike: 340, ExpirationTimestamp: exp, Quantity: 1, EntryPrice: 2.10},
+    },
+  }
+  eurCash, _ := metrics.CalculateMarginRequirement(eurSpread, market, &metrics.MarginOptions{
+    Account:         metrics.AccountCash,
+    BroadBasedIndex: true,
+    ExerciseStyle:   metrics.ExerciseEuropean,
+  })
+  fmt.Printf("European cash-settled spread (cash): permitted=%v net=$%.2f\\n",
+    eurCash.Permitted, *eurCash.NetRequirement)
+}`,
+  },
 } as const;
 
 type ExampleKey = keyof typeof EXAMPLES;

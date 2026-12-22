@@ -134,3 +134,5 @@ elapsed := time.Since(start)
 fmt.Printf("%d rows · %d values in one []float64 (%s) · %d shared grid\n",
   len(batch.Rows), len(batch.PnL), elapsed, len(batch.Grids))
 ```
+
+To score those same 18 AAPL strategies by probability of profit, expected value, Kelly fraction, annualized return on margin, and Cboe Rule 10.3 / Regulation T margin requirements, see [Trade Metrics & Margin](/examples/trade-metrics-and-margin).

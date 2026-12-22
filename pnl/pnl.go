@@ -13,6 +13,65 @@ type PreparedPnLPosition struct {
 	valuation          *valuation
 }
 
+// Legs returns a defensive copy of the validated legs in the prepared position.
+func (p *PreparedPnLPosition) Legs() []PnLLeg {
+	if p == nil || p.valuation == nil {
+		return nil
+	}
+	out := make([]PnLLeg, len(p.valuation.rawLegs))
+	for i, l := range p.valuation.rawLegs {
+		out[i] = copyLeg(l)
+	}
+	return out
+}
+
+// Fees returns the validated position-level fees.
+func (p *PreparedPnLPosition) Fees() float64 {
+	if p == nil || p.valuation == nil {
+		return 0
+	}
+	return p.valuation.fees
+}
+
+// Strikes returns a sorted unique slice of option strikes in the position.
+func (p *PreparedPnLPosition) Strikes() []float64 {
+	if p == nil || p.valuation == nil {
+		return nil
+	}
+	out := make([]float64, len(p.valuation.strikes))
+	copy(out, p.valuation.strikes)
+	return out
+}
+
+// Horizon returns the position's natural evaluation horizon.
+func (p *PreparedPnLPosition) Horizon() PnLHorizon {
+	if p == nil || p.valuation == nil {
+		return HorizonStock
+	}
+	return p.valuation.horizon
+}
+
+// MarketParameters returns the validated reference market parameters.
+func (p *PreparedPnLPosition) MarketParameters() (spot float64, asOf int64, riskFreeRate float64, dividendYield float64) {
+	if p == nil || p.valuation == nil {
+		return 0, 0, 0, 0
+	}
+	m := p.valuation.market
+	return m.spot, m.asOfTimestamp, m.riskFreeRate, m.dividendYield
+}
+
+// CompilePointEvaluator compiles a scenario once for repeated point evaluations across spots.
+func (p *PreparedPnLPosition) CompilePointEvaluator(scenario PnLScenario) (func(spot float64, flags PnLOutputOptions) (PnLPoint, error), PnLScenarioMetadata, error) {
+	if p == nil || p.valuation == nil {
+		return nil, PnLScenarioMetadata{}, fmt.Errorf("Expected a prepared FLOE position")
+	}
+	slice, err := p.valuation.compile(scenario, nil)
+	if err != nil {
+		return nil, PnLScenarioMetadata{}, err
+	}
+	return slice.point, slice.metadata, nil
+}
+
 // PreparePnLPosition snapshots a strategy and its market data for repeated valuations.
 func PreparePnLPosition(position PnLPosition, market PnLMarketContext) (*PreparedPnLPosition, error) {
 	v, err := prepareValuation(position, market)

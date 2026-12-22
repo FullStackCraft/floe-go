@@ -20,13 +20,26 @@ func appendRegion(regions *[]PnLRegion, min float64, max *float64) {
 	*regions = append(*regions, PnLRegion{Min: min, Max: max})
 }
 
+// PayoffPiece represents a linear piece P&L = Intercept + Slope * spot on [Min, Max]
+// where P&L maintains a constant sign (-1, 0, or +1).
+type PayoffPiece struct {
+	Min       float64
+	Max       *float64
+	Intercept float64
+	Slope     float64
+	Sign      int
+}
+
 type exactPayoff struct {
-	rootsOnce  sync.Once
-	statsOnce  sync.Once
-	rootsVal   PnLBreakEvens
-	statsVal   PnLExpirationStatistics
-	buildRoots func() PnLBreakEvens
-	buildStats func() PnLExpirationStatistics
+	rootsOnce   sync.Once
+	statsOnce   sync.Once
+	piecesOnce  sync.Once
+	rootsVal    PnLBreakEvens
+	statsVal    PnLExpirationStatistics
+	piecesVal   []PayoffPiece
+	buildRoots  func() PnLBreakEvens
+	buildStats  func() PnLExpirationStatistics
+	buildPieces func() []PayoffPiece
 }
 
 func (e *exactPayoff) roots() PnLBreakEvens {
@@ -41,6 +54,13 @@ func (e *exactPayoff) statistics() PnLExpirationStatistics {
 		e.statsVal = e.buildStats()
 	})
 	return e.statsVal
+}
+
+func (e *exactPayoff) pieces() []PayoffPiece {
+	e.piecesOnce.Do(func() {
+		e.piecesVal = e.buildPieces()
+	})
+	return e.piecesVal
 }
 
 // expirationPayoff computes the exact piecewise-linear expiration payoff of a same-expiration position.
@@ -218,8 +238,67 @@ func expirationPayoff(legs []PnLLeg, fees float64) *exactPayoff {
 		}
 	}
 
-	return &exactPayoff{
-		buildRoots: buildRoots,
-		buildStats: buildStats,
+	buildPieces := func() []PayoffPiece {
+		pieces := []PayoffPiece{}
+		push := func(minVal float64, maxVal *float64, x, y, slope, sgn float64) {
+			pieces = append(pieces, PayoffPiece{
+				Min:       minVal,
+				Max:       maxVal,
+				Intercept: y - slope*x,
+				Slope:     slope,
+				Sign:      floatSign(sgn),
+			})
+		}
+		for i := 0; i < last; i++ {
+			x, y, next := xs[i], ys[i], ys[i+1]
+			slope := (next - y) / (xs[i+1] - x)
+			if y != 0 && next != 0 && (y < 0) != (next < 0) {
+				root := x + ((xs[i+1]-x)*y)/(y-next)
+				push(x, Float64(root), x, y, slope, y)
+				push(root, Float64(xs[i+1]), x, y, slope, next)
+			} else {
+				sgn := next
+				if y != 0 {
+					sgn = y
+				}
+				push(x, Float64(xs[i+1]), x, y, slope, sgn)
+			}
+		}
+		x, y := xs[last], ys[last]
+		if y != 0 && finalSlope != 0 && (y < 0) != (finalSlope < 0) {
+			root := x - y/finalSlope
+			push(x, Float64(root), x, y, finalSlope, y)
+			push(root, nil, x, y, finalSlope, finalSlope)
+		} else {
+			sgn := finalSlope
+			if y != 0 {
+				sgn = y
+			}
+			push(x, nil, x, y, finalSlope, sgn)
+		}
+		return pieces
 	}
+
+	return &exactPayoff{
+		buildRoots:  buildRoots,
+		buildStats:  buildStats,
+		buildPieces: buildPieces,
+	}
+}
+
+// ExpirationPayoffSummary exposes exact expiration roots, bounds, and constant-sign linear pieces.
+func ExpirationPayoffSummary(legs []PnLLeg, fees float64) (PnLBreakEvens, PnLExpirationStatistics, []PayoffPiece) {
+	ep := expirationPayoff(legs, fees)
+	return ep.roots(), ep.statistics(), ep.pieces()
+}
+
+// NumericalRoots refines sign crossings and local extrema of value on [minVal, maxVal].
+func NumericalRoots(
+	value func(s float64) (float64, error),
+	minVal float64,
+	maxVal float64,
+	anchors []float64,
+	options *PnLRootSearch,
+) (PnLBreakEvens, error) {
+	return numericalRoots(value, minVal, maxVal, anchors, options)
 }

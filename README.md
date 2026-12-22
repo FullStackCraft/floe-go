@@ -16,6 +16,7 @@ This is the Go port of `floe`, designed for backend services, analytics pipeline
 
 - **Black-Scholes Pricing** - Full-precision pricing + first/second/third-order Greeks
 - **Profit and Loss** - Price stock and multi-leg option strategies across spot, time, and volatility. Calculate exact expiration bounds, break-evens, packed screener batches, and 2D scenario surfaces. [Examples and strategy diagrams](https://fullstackcraft.github.io/floe-go/examples/profit-and-loss) · [API reference](https://fullstackcraft.github.io/floe-go/documentation/api-reference#profit-and-loss-pnl)
+- **Trade Metrics and Margin** - Lognormal finishing probabilities, probability of profit, expected value, Kelly criterion, annualized return, and strategy-based Regulation T / Cboe Rule 10.3 initial margin requirements. [Examples and 18-strategy AAPL table](https://fullstackcraft.github.io/floe-go/examples/trade-metrics-and-margin) · [API reference](https://fullstackcraft.github.io/floe-go/documentation/api-reference#trade-metrics-and-margin-metrics)
 - **Implied Volatility & Surfaces** - IV inversion and smile smoothing
 - **Dealer Exposure Metrics** - Canonical, state-weighted, and flow-delta variants
 - **Hedge Flow Analysis** - Regime params, impulse curve, charm integral, pressure cloud
@@ -127,6 +128,7 @@ func main() {
 
 - `blackscholes` - pricing, Greeks, implied volatility
 - `pnl` - stock and multi-leg option P&L scenarios, break-evens, batches, and surfaces
+- `metrics` - lognormal probabilities, POP, EV, Kelly, annualized returns, and Reg T / Cboe margin
 - `volatility` - IV surfaces and smoothing
 - `exposure` - GEX/VEX/CEX variants
 - `hedgeflow` - impulse/charm/regime/pressure cloud
