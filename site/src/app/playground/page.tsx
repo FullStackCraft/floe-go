@@ -513,6 +513,80 @@ func main() {
     eurCash.Permitted, *eurCash.NetRequirement)
 }`,
   },
+  "price-curves": {
+    title: "Price Curves",
+    description: "Compare lognormal, Gaussian, and Breeden-Litzenberger option-implied terminal densities overlaid on P&L coordinates.",
+    code: `package main
+
+import (
+  "fmt"
+  "time"
+
+  floe "github.com/FullStackCraft/floe-go"
+  "github.com/FullStackCraft/floe-go/blackscholes"
+  "github.com/FullStackCraft/floe-go/pnl"
+  "github.com/FullStackCraft/floe-go/price"
+)
+
+func main() {
+  now := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC).UnixMilli()
+  evalTS := now + 30*86_400_000
+  market := price.PriceMarketContext{Spot: 200, AsOfTimestamp: now, RiskFreeRate: 0.04, DividendYield: 0.004}
+
+  // Reuse exact P&L coordinates for an aligned overlay.
+  pnlCurve, _ := pnl.CalculatePnLCurve(
+    pnl.PnLPosition{
+      ID: "LC",
+      Legs: []pnl.PnLLeg{
+        {Type: pnl.LegTypeOption, OptionType: floe.Call, Strike: 200, ExpirationTimestamp: evalTS, Quantity: 1, EntryPrice: 6.0},
+      },
+    },
+    market,
+    &pnl.PnLCurveOptions{
+      PnLScenario: pnl.PnLScenario{EvaluationTimestamp: pnl.Int64(evalTS)},
+      PriceRange:  &pnl.PnLPriceRange{Min: 150, Max: 250, Points: 50},
+    },
+  )
+  spots := make([]float64, len(pnlCurve.Points))
+  for i, p := range pnlCurve.Points {
+    spots[i] = p.Spot
+  }
+
+  vol := 0.25
+  ln, _ := price.CalculatePriceCurve(market, price.PriceCurveOptions{
+    EvaluationTimestamp: evalTS,
+    Volatility:          &vol,
+    Spots:               spots,
+  })
+  gs, _ := price.CalculatePriceCurve(market, price.PriceCurveOptions{
+    EvaluationTimestamp: evalTS,
+    Volatility:          &vol,
+    Model:               &price.PriceModel{Kind: price.ModelGaussian},
+    Spots:               spots,
+  })
+
+  calls := make([]floe.NormalizedOption, 0, 21)
+  for k := 150.0; k <= 250.0; k += 5.0 {
+    mid := blackscholes.BlackScholes(floe.BlackScholesParams{
+      Spot: 200, Strike: k, TimeToExpiry: 30.0 / 365.0, Volatility: vol,
+      RiskFreeRate: 0.04, DividendYield: 0.004, OptionType: floe.Call,
+    })
+    calls = append(calls, floe.NormalizedOption{
+      Strike: k, OptionType: floe.Call, Underlying: "AAPL",
+      ExpirationTimestamp: evalTS, Bid: mid, Ask: mid, Mark: mid,
+    })
+  }
+  imp, _ := price.CalculatePriceCurve(market, price.PriceCurveOptions{
+    EvaluationTimestamp: evalTS,
+    Model:               &price.PriceModel{Kind: price.ModelImplied, CallOptions: calls},
+    Spots:               spots,
+  })
+
+  fmt.Printf("Lognormal 1s: [%.2f, %.2f] covered=%.2f%%\\n", ln.ExpectedMoves.OneSigma.Lower, ln.ExpectedMoves.OneSigma.Upper, ln.CoveredProbability*100)
+  fmt.Printf("Gaussian  1s: [%.2f, %.2f] SD=%.2f\\n", gs.ExpectedMoves.OneSigma.Lower, gs.ExpectedMoves.OneSigma.Upper, gs.StandardDeviation)
+  fmt.Printf("Implied   1s: [%.2f, %.2f] rawMass=%.4f clipped=%d\\n", imp.ExpectedMoves.OneSigma.Lower, imp.ExpectedMoves.OneSigma.Upper, imp.Diagnostics.RawMass, imp.Diagnostics.ClippedStrikes)
+}`,
+  },
 } as const;
 
 type ExampleKey = keyof typeof EXAMPLES;

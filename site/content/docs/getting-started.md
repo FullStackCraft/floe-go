@@ -58,6 +58,7 @@ func main() {
 7. `volresponse` for IV response z-score classification.
 8. `pnl` for stock and multi-leg option profit and loss curves, exact expiration bounds, break-evens, packed batches, and 2D surfaces.
 9. `metrics` for lognormal finishing probabilities, POP, EV, Kelly sizing, annualized returns, and Reg T / Cboe Rule 10.3 margin requirements.
+10. `price` for lognormal, Gaussian, and Breeden-Litzenberger option-implied terminal price curves and expected-move intervals.
 
 ## Notes
 
@@ -119,3 +120,29 @@ func main() {
 ```
 
 Explore all 18 AAPL strategies, volatility models, and static diagrams in [Profit & Loss Analysis](/examples/profit-and-loss), or inspect probabilities, Kelly sizing, and Reg T / cash margin across those same strategies in [Trade Metrics & Margin](/examples/trade-metrics-and-margin).
+
+## Overlay a Terminal Price Curve
+
+Reuse the payoff's `Spots` coordinates so every density point aligns with strikes and curve samples:
+
+```go
+spots := make([]float64, len(curve.Points))
+for i, p := range curve.Points {
+  spots[i] = p.Spot
+}
+vol := 0.25
+pc, err := price.CalculatePriceCurve(
+  price.PriceMarketContext{Spot: 354, AsOfTimestamp: now, RiskFreeRate: 0.04},
+  price.PriceCurveOptions{
+    EvaluationTimestamp: expiration,
+    Volatility:          &vol,
+    Spots:               spots,
+  },
+)
+if err != nil {
+  panic(err)
+}
+fmt.Println(pc.ExpectedMoves.OneSigma, pc.CoveredProbability)
+```
+
+Compare lognormal, Gaussian, and option-implied curves overlaid on expiration P&L in [Price Curves](/examples/price-curves).

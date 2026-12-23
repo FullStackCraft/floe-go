@@ -444,3 +444,42 @@ margin, err := metrics.CalculateMarginRequirement(position, market, &metrics.Mar
   ExerciseStyle:   metrics.ExerciseAmerican, // or metrics.ExerciseEuropean
 })
 ```
+
+## Price Curves (`price`)
+
+`price.CalculatePriceCurve(market, options)` models the terminal underlying price distribution at one future instant (`EvaluationTimestamp > AsOfTimestamp`, Unix milliseconds on a 365-day year). The CDF gives the probability of finishing at or below a price (not the probability of touching).
+
+```go
+vol := 0.25
+drift := 0.02
+evalTS := market.AsOfTimestamp + 30*86_400_000
+grid := &price.PriceRange{Min: 150, Max: 250, Points: 500}
+
+lognormalCurve, err := price.CalculatePriceCurve(market, price.PriceCurveOptions{
+  EvaluationTimestamp: evalTS,
+  Volatility:          &vol,
+  PriceRange:          grid,
+})
+gaussianCurve, err := price.CalculatePriceCurve(market, price.PriceCurveOptions{
+  EvaluationTimestamp: evalTS,
+  Volatility:          &vol,
+  Model:               &price.PriceModel{Kind: price.ModelGaussian, Drift: &drift},
+  PriceRange:          grid,
+})
+// callOptions contains normalized European calls expiring at evalTS.
+impliedCurve, err := price.CalculatePriceCurve(market, price.PriceCurveOptions{
+  EvaluationTimestamp: evalTS,
+  Model:               &price.PriceModel{Kind: price.ModelImplied, CallOptions: callOptions},
+  PriceRange:          grid,
+})
+```
+
+### Model Inputs
+
+- **Lognormal** (`price.ModelLognormal`, default): Geometric Brownian motion with default `Drift: 0` (set `Drift: market.RiskFreeRate - market.DividendYield` for risk-neutral carry).
+- **Gaussian** (`price.ModelGaussian`): Arithmetic Brownian motion with annual absolute standard deviation `spot * volatility`. Negative outcomes remain in the distribution even when sampled grids start at zero.
+- **Implied** (`price.ModelImplied`): Continuous piecewise-linear Breeden-Litzenberger estimator using midpoints of at least three distinct-strike European calls for one underlying and expiration (`Bid >= 0`, `Ask >= max(Bid, minPositiveFloat)`). Clips negative curvature, normalizes total mass, and reports `Diagnostics` (`RawMass`, `ClippedStrikes`, `MinStrike`, `MaxStrike`). No `Volatility` input is required.
+
+### Grid and Results
+
+Provide `PriceRange` or strictly increasing nonnegative `Spots` (or omit both for 500 points spanning the central `3σ` interval clipped at zero, or `[MinStrike, MaxStrike]` for implied curves). Each `PricePoint` contains `Spot`, `Density` per price unit, and `CDF`. Results include `Mean`, `Median`, `StandardDeviation`, `CoveredProbability`, and equal-tail `ExpectedMoves` (`OneSigma` ≈ 68.27%, `TwoSigma` ≈ 95.45%, `ThreeSigma` ≈ 99.73%).
